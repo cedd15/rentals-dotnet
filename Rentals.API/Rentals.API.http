@@ -1,6 +1,13 @@
 @Rentals.API_HostAddress = http://localhost:5243
 
-GET {{Rentals.API_HostAddress}}/weatherforecast/
-Accept: application/json
+###
+POST {{Rentals.API_HostAddress}}/api/users/
+Content-Type: application/json
+{
+  "UserName": "test",
+  "PasswordHash": "test1234"
+}
 
 ###
+Get {{Rentals.API_HostAddress}}/api/users/2
+Accept: application/json
