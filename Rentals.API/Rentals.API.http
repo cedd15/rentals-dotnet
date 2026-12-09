@@ -1,13 +1,24 @@
 @Rentals.API_HostAddress = http://localhost:5243
 
 ###
-POST {{Rentals.API_HostAddress}}/api/users/
+POST {{Rentals.API_HostAddress}}/api/users/register
 Content-Type: application/json
 {
   "UserName": "test",
-  "PasswordHash": "test1234"
+  "Password": "test1234"
 }
 
 ###
+POST {{Rentals.API_HostAddress}}/api/users/login
+Content-Type: application/json
+{
+  "UserName": "test",
+  "Password": "test1234"
+}
+###
 Get {{Rentals.API_HostAddress}}/api/users/2
+Accept: application/json
+
+###
+DELETE {{Rentals.API_HostAddress}}/api/users/1
 Accept: application/json

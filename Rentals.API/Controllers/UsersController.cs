@@ -2,15 +2,20 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Rentals.API.Models;
 using Rentals.API.Data;
+using Rentals.API.DTOs;
+using Microsoft.AspNetCore.Identity;
 
 [Route("api/[controller]")]
 [ApiController]
 public class UsersController : ControllerBase
 {
     private readonly AppDbContext _context;
-    public UsersController(AppDbContext context)
+    private readonly IPasswordHasher<User> _passwordHasher;
+
+    public UsersController(AppDbContext context, IPasswordHasher<User> passwordHasher)
     {
         _context = context;
+        _passwordHasher = passwordHasher;
     }
 
     // GET: api/User/5
@@ -45,7 +50,7 @@ public class UsersController : ControllerBase
         }
         catch (DbUpdateConcurrencyException)
         {
-            if (!UserExists(id))
+            if (!UserExists(user.UserName))
             {
                 return NotFound();
             }
@@ -69,6 +74,51 @@ public class UsersController : ControllerBase
         return CreatedAtAction("GetUser", new { id = user.Id }, user);
     }
 
+    // POST: api/User
+    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
+    [HttpPost("register")]
+    public async Task<ActionResult<User>> Register(RegisterDto registerDto)
+    {
+        if (UserExists(registerDto.UserName))
+        {
+            return BadRequest("User already exists.");
+        }
+
+        var user = new User
+        {
+            UserName = registerDto.UserName
+        };
+
+        user.PasswordHash = _passwordHasher.HashPassword(user, registerDto.Password);
+
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync();
+
+        return CreatedAtAction("GetUser", new { id = user.Id }, user);
+    }
+
+    // POST: api/User
+    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
+    [HttpPost("login")]
+    public async Task<ActionResult<User>> Login(LoginDto loginDto)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.UserName == loginDto.UserName);
+
+        if (user == null)
+        {
+            return BadRequest("Invalid username or password.");
+        }
+
+        var passwordHasherResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, loginDto.Password);
+
+        if (passwordHasherResult == PasswordVerificationResult.Failed)
+        {
+            return BadRequest("Invalid username or password.");
+        }
+
+        return Ok(user);
+    }
+
     // DELETE: api/User/5
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteUser(int? id)
@@ -85,8 +135,8 @@ public class UsersController : ControllerBase
         return NoContent();
     }
 
-    private bool UserExists(int? id)
+    private bool UserExists(string username)
     {
-        return _context.Users.Any(e => e.Id == id);
+        return _context.Users.Any(e => e.UserName == username);
     }
 }
