@@ -4,6 +4,7 @@ using Rentals.API.Models;
 using Rentals.API.Data;
 using Rentals.API.DTOs;
 using Microsoft.AspNetCore.Identity;
+using Rentals.API.Services;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -11,73 +12,19 @@ public class UsersController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly ITokenService _tokenService;
 
-    public UsersController(AppDbContext context, IPasswordHasher<User> passwordHasher)
+    public UsersController(AppDbContext context, IPasswordHasher<User> passwordHasher, ITokenService tokenService)
     {
         _context = context;
         _passwordHasher = passwordHasher;
-    }
-
-    // GET: api/User/5
-    [HttpGet("{id}")]
-    public async Task<ActionResult<User>> GetUser(int id)
-    {
-        var user = await _context.Users.FindAsync(id);
-
-        if (user == null)
-        {
-            return NotFound();
-        }
-
-        return user;
-    }
-
-    // PUT: api/User/5
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-    [HttpPut("{id}")]
-    public async Task<IActionResult> PutUser(int? id, User user)
-    {
-        if (id != user.Id)
-        {
-            return BadRequest();
-        }
-
-        _context.Entry(user).State = EntityState.Modified;
-
-        try
-        {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            if (!UserExists(user.UserName))
-            {
-                return NotFound();
-            }
-            else
-            {
-                throw;
-            }
-        }
-
-        return NoContent();
-    }
-
-    // POST: api/User
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
-    [HttpPost]
-    public async Task<ActionResult<User>> PostUser(User user)
-    {
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction("GetUser", new { id = user.Id }, user);
+        _tokenService = tokenService;
     }
 
     // POST: api/User
     // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPost("register")]
-    public async Task<ActionResult<User>> Register(RegisterDto registerDto)
+    public async Task<ActionResult<AuthResponse>> Register(RegisterDto registerDto)
     {
         if (UserExists(registerDto.UserName))
         {
@@ -94,13 +41,14 @@ public class UsersController : ControllerBase
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
-        return CreatedAtAction("GetUser", new { id = user.Id }, user);
+        var (token, expiresAt) = _tokenService.GenerateToken(user);
+        return Ok(new AuthResponse(token, expiresAt));
     }
 
     // POST: api/User
     // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPost("login")]
-    public async Task<ActionResult<User>> Login(LoginDto loginDto)
+    public async Task<ActionResult<AuthResponse>> Login(LoginDto loginDto)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.UserName == loginDto.UserName);
 
@@ -116,7 +64,8 @@ public class UsersController : ControllerBase
             return BadRequest("Invalid username or password.");
         }
 
-        return Ok(user);
+        var (token, expiresAt) = _tokenService.GenerateToken(user);
+        return Ok(new AuthResponse(token, expiresAt));
     }
 
     // DELETE: api/User/5
