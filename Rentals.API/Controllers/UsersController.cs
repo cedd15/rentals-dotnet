@@ -5,6 +5,7 @@ using Rentals.API.Data;
 using Rentals.API.DTOs;
 using Microsoft.AspNetCore.Identity;
 using Rentals.API.Services;
+using Rentals.API.Common;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -28,18 +29,31 @@ public class UsersController : ControllerBase
     {
         if (UserExists(registerDto.UserName))
         {
-            return BadRequest("User already exists.");
+            return BadRequest(Constants.UserAlreadyExistsMessage);
         }
 
         var user = new User
         {
-            UserName = registerDto.UserName
+            UserName = registerDto.UserName,
+            IsActive = true
         };
 
         user.PasswordHash = _passwordHasher.HashPassword(user, registerDto.Password);
 
         _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException dbUpdateException)
+        {
+            if (dbUpdateException.InnerException?.Message.Contains("IX_Users_UserName") ?? false)
+                return BadRequest(Constants.UserAlreadyExistsMessage);
+
+            throw;
+        }
+
 
         var (token, expiresAt) = _tokenService.GenerateToken(user);
         return Ok(new AuthResponse(token, expiresAt));
@@ -53,16 +67,12 @@ public class UsersController : ControllerBase
         var user = await _context.Users.FirstOrDefaultAsync(u => u.UserName == loginDto.UserName);
 
         if (user == null)
-        {
-            return BadRequest("Invalid username or password.");
-        }
+            return BadRequest(Constants.InvalidCredentialsMessage);
 
         var passwordHasherResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, loginDto.Password);
 
         if (passwordHasherResult == PasswordVerificationResult.Failed)
-        {
-            return BadRequest("Invalid username or password.");
-        }
+            return BadRequest(Constants.InvalidCredentialsMessage);
 
         var (token, expiresAt) = _tokenService.GenerateToken(user);
         return Ok(new AuthResponse(token, expiresAt));

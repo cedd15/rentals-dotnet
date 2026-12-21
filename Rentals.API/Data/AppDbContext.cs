@@ -25,7 +25,7 @@ public partial class AppDbContext : DbContext
     {
         modelBuilder.Entity<User>(entity =>
         {
-            entity.HasIndex(e => e.Id, "IX_Users").IsUnique();
+            entity.HasIndex(e => e.UserName, "IX_Users_UserName").IsUnique();
 
             entity.Property(e => e.CreatedDate)
                 .HasDefaultValueSql("(sysutcdatetime())", "DF_Users_CreatedDate")

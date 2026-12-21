@@ -4,7 +4,7 @@
 POST {{Rentals.API_HostAddress}}/api/users/register
 Content-Type: application/json
 {
-  "UserName": "test2",
+  "UserName": "test",
   "Password": "test1234"
 }
 
