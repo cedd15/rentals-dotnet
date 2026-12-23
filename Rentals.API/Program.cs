@@ -62,10 +62,11 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseRateLimiter();
+
 app.UseAuthentication(); 
 app.UseAuthorization();
 
-app.UseRateLimiter();
 app.MapControllers().RequireRateLimiting(fixedRateLimiterPolicyName);
 
 app.Run();
