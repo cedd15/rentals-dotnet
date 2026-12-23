@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Rentals.API.Data;
@@ -31,6 +32,21 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+
+string fixedRateLimiterPolicyName = "Fixed";
+builder.Services.AddRateLimiter(config =>
+{
+    config.RejectionStatusCode = 429;
+    config.AddFixedWindowLimiter(fixedRateLimiterPolicyName, options =>
+    {
+        options.PermitLimit = 10;
+        options.Window = TimeSpan.FromMinutes(1);
+        options.QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst;
+        options.QueueLimit = 2;
+    });
+});
+
+
 builder.Services.AddAuthorization();
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -49,6 +65,7 @@ app.UseHttpsRedirection();
 app.UseAuthentication(); 
 app.UseAuthorization();
 
-app.MapControllers();
+app.UseRateLimiter();
+app.MapControllers().RequireRateLimiting(fixedRateLimiterPolicyName);
 
 app.Run();
